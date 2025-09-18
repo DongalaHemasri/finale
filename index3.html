@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>StudySprint — Single Page Focus App</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#6ee7b7;--muted:#94a3b8}
+    *{box-sizing:border-box;font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial}
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,#071226 0%, #071a2a 50%);color:#e6eef8}
+    .wrap{max-width:980px;margin:36px auto;padding:28px}
+    header{display:flex;align-items:center;gap:16px}
+    .logo{width:60px;height:60px;border-radius:12px;background:linear-gradient(135deg,var(--accent),#60a5fa);display:flex;align-items:center;justify-content:center;font-weight:700;color:#07213a}
+    h1{margin:0;font-size:20px}
+    p.lead{margin:6px 0 18px;color:var(--muted)}
+
+    main{display:grid;grid-template-columns:1fr 360px;gap:18px}
+    .card{background:rgba(255,255,255,0.03);padding:18px;border-radius:14px;box-shadow:0 6px 18px rgba(2,6,23,0.6)}
+
+    /* Left column */
+    .controls{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+    .controls input[type=text]{flex:1;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+    .btn{padding:10px 12px;border-radius:10px;border:0;background:linear-gradient(90deg,var(--accent),#60a5fa);color:#052028;cursor:pointer;font-weight:600}
+    .small{padding:8px 10px;border-radius:8px;background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted);cursor:pointer}
+
+    .task-list{margin-top:12px}
+    .task{display:flex;gap:12px;align-items:center;padding:10px;border-radius:10px;margin-bottom:8px;background:linear-gradient(90deg,rgba(255,255,255,0.02),transparent);}
+    .task .title{flex:1}
+    .task .meta{color:var(--muted);font-size:12px}
+    .task.complete{opacity:0.6;text-decoration:line-through}
+
+    /* Timer */
+    .timer{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px;border-radius:12px}
+    .time-big{font-size:48px;font-weight:700}
+    .timer-controls{display:flex;gap:8px;margin-top:12px}
+
+    /* Right column */
+    .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+    .stat{padding:12px;border-radius:10px;text-align:center}
+    .stat h3{margin:0;font-size:18px}
+    .stat p{margin:6px 0 0;color:var(--muted)}
+
+    footer{margin-top:18px;color:var(--muted);font-size:13px}
+
+    /* small animation */
+    .pulse{position:relative}
+    .pulse::after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 0 0 rgba(110,231,183,0.12);animation:pulse 2.6s infinite}
+    @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(110,231,183,0.12)}70%{box-shadow:0 0 0 18px rgba(110,231,183,0)}100%{box-shadow:0 0 0 0 rgba(110,231,183,0)}}
+
+    /* responsive */
+    @media (max-width:880px){main{grid-template-columns:1fr} .logo{width:48px;height:48px}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="logo">SS</div>
+      <div>
+        <h1>StudySprint</h1>
+        <p class="lead">A tiny single-page focus app — create tasks, run a study sprint timer, track completed sprints. No server — data stored in your browser.</p>
+      </div>
+    </header>
+
+    <main>
+      <section class="card">
+        <div class="controls">
+          <input id="taskInput" type="text" placeholder="Add a new task (e.g., Read Chapter 3)" />
+          <button id="addTaskBtn" class="btn">Add</button>
+          <button id="clearBtn" class="small">Clear All</button>
+        </div>
+
+        <div class="timer card" style="margin-bottom:12px">
+          <div style="display:flex;gap:12px;align-items:center">
+            <label for="minutes">Sprint (min)</label>
+            <input id="minutes" type="number" min="1" max="120" value="25" style="width:72px;padding:6px;border-radius:8px;background:transparent;border:1px solid rgba(255,255,255,0.04);color:inherit" />
+          </div>
+          <div class="time-big" id="timeDisplay">25:00</div>
+          <div class="timer-controls">
+            <button id="startBtn" class="btn pulse">Start</button>
+            <button id="pauseBtn" class="small">Pause</button>
+            <button id="resetBtn" class="small">Reset</button>
+          </div>
+          <p style="margin-top:10px;color:var(--muted);font-size:13px">When a sprint completes, it marks the active task as progressed.</p>
+        </div>
+
+        <div>
+          <h3 style="margin:0 0 8px 0">Tasks</h3>
+          <div id="tasks" class="task-list"></div>
+        </div>
+      </section>
+
+      <aside class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <h3 style="margin:0">Overview</h3>
+          <button id="exportBtn" class="small">Export JSON</button>
+        </div>
+
+        <div class="stats">
+          <div class="stat">
+            <h3 id="totalTasks">0</h3>
+            <p>Total tasks</p>
+          </div>
+          <div class="stat">
+            <h3 id="completedSprints">0</h3>
+            <p>Completed sprints</p>
+          </div>
+        </div>
+
+        <div style="margin-top:12px">
+          <h4 style="margin:0 0 8px 0">How to use</h4>
+          <ol style="color:var(--muted);padding-left:18px">
+            <li>Add a task.</li>
+            <li>Set sprint minutes and Start.</li>
+            <li>When the timer ends, mark a task complete or continue.</li>
+          </ol>
+        </div>
+
+        <footer>
+          Tip: this app stores everything locally. Use Export/Import to move between devices.
+        </footer>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    /* --- Simple single-file SPA logic --- */
+    const el = id => document.getElementById(id);
+    let state = {tasks:[], activeTaskId:null, remaining:0, running:false, completedSprints:0};
+
+    function save(){localStorage.setItem('study-sprint', JSON.stringify(state))}
+    function load(){try{const s=JSON.parse(localStorage.getItem('study-sprint')); if(s) state=s}catch(e){} }
+
+    function uid(){return Math.random().toString(36).slice(2,9)}
+
+    function renderTasks(){
+      const container = el('tasks'); container.innerHTML='';
+      state.tasks.forEach(t=>{
+        const d = document.createElement('div'); d.className='task'+(t.done? ' complete':'');
+        d.innerHTML = `<input type='checkbox' ${t.done? 'checked':''} data-id='${t.id}' class='chk'/>
+                       <div class='title'> <strong>${escapeHtml(t.title)}</strong><div class='meta'>sprints: ${t.sprints||0}</div></div>
+                       <div style='display:flex;gap:8px;align-items:center'>
+                         <button class='small btn-s' data-id='${t.id}'>Use</button>
+                         <button class='small del' data-id='${t.id}'>Del</button>
+                       </div>`;
+        container.appendChild(d);
+      })
+      updateStats();
+    }
+
+    function updateStats(){el('totalTasks').innerText = state.tasks.length; el('completedSprints').innerText = state.completedSprints}
+
+    function addTask(title){ if(!title) return; state.tasks.unshift({id:uid(),title,done:false,sprints:0}); save(); renderTasks(); }
+
+    function escapeHtml(s){return (s+'').replace(/[&<>"']/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;" })[c])}
+
+    // timer
+    let timerInterval=null;
+    function startTimer(){
+      if(state.running) return;
+      const mins = parseInt(el('minutes').value)||25;
+      if(!state.remaining) state.remaining = mins*60;
+      state.running = true; save();
+      timerInterval = setInterval(()=>{
+        state.remaining -=1; if(state.remaining<=0){
+          clearInterval(timerInterval); state.running=false; state.remaining=0; state.completedSprints+=1; onSprintComplete();
+        }
+        renderTime(); save();
+      },1000);
+      renderTime();
+    }
+    function pauseTimer(){state.running=false; clearInterval(timerInterval); save();}
+    function resetTimer(){state.running=false; clearInterval(timerInterval); state.remaining = parseInt(el('minutes').value||25)*60; renderTime(); save();}
+
+    function formatTime(secs){const m=Math.floor(secs/60); const s=secs%60; return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}` }
+    function renderTime(){ el('timeDisplay').innerText = formatTime(state.remaining|| (parseInt(el('minutes').value||25)*60)); }
+
+    function onSprintComplete(){
+      // if active task selected, increase its sprint count
+      if(state.activeTaskId){ const t=state.tasks.find(x=>x.id===state.activeTaskId); if(t){ t.sprints = (t.sprints||0)+1; if(t.sprints>=4) t.done=true; }}
+      // visual bell
+      const old = document.title; document.title='Sprint complete! — StudySprint'; setTimeout(()=>document.title=old,3000);
+      renderTasks(); save();
+      // little browser notification if allowed
+      if(Notification && Notification.permission==='granted'){
+        new Notification('Sprint complete!',{body:'Well done — your sprint finished.'})
+      }
+    }
+
+    // events
+    document.addEventListener('click', e=>{
+      if(e.target.matches('#addTaskBtn')){ addTask(el('taskInput').value.trim()); el('taskInput').value=''; }
+      if(e.target.matches('.del')){ const id=e.target.dataset.id; state.tasks = state.tasks.filter(t=>t.id!==id); if(state.activeTaskId===id) state.activeTaskId=null; save(); renderTasks(); }
+      if(e.target.matches('.btn-s')){ state.activeTaskId=e.target.dataset.id; save(); alert('Set active task'); }
+      if(e.target.matches('#clearBtn')){ if(confirm('Clear all tasks?')){ state.tasks=[]; state.activeTaskId=null; save(); renderTasks(); } }
+      if(e.target.matches('#startBtn')) startTimer();
+      if(e.target.matches('#pauseBtn')) pauseTimer();
+      if(e.target.matches('#resetBtn')) resetTimer();
+      if(e.target.matches('#exportBtn')){ const a = document.createElement('a'); a.href = 'data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(state, null, 2)); a.download='study-sprint.json'; a.click(); }
+    })
+
+    document.addEventListener('change', e=>{
+      if(e.target.matches('.chk')){ const id=e.target.dataset.id; const t=state.tasks.find(x=>x.id===id); if(t){ t.done = e.target.checked; save(); renderTasks(); } }
+      if(e.target.matches('#minutes')) renderTime();
+    })
+
+    // init
+    load(); renderTasks(); renderTime();
+    // request notification permission if not asked
+    if('Notification' in window && Notification.permission==='default') Notification.requestPermission().catch(()=>{})
+
+  </script>
+</body>
+</html>
